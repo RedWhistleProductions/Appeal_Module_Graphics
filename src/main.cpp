@@ -28,6 +28,7 @@ void (*Set_Window_Title)(std::string Name, std::string Title);
 void (*Add_Full_Screen_Window)(std::string Name, int Monitor);
 bool (*Toggle_Fullscreen)(std::string Name);
 double (*Milliseconds)();
+void (*GUI_Voxel_Viewport)(std::string,std::string,int,int,int,int,int,int,int);
 bool (*GUI_Text_Editor_Style)(std::string Name,std::string File,int Size,int R,int G,int B);
 void (*GUI_Text_Editor)(std::string Name,std::string Text,std::string Value);
 bool (*GUI_Image_Blend)(std::string Name,std::string First,std::string Second,float Blend);
@@ -94,6 +95,7 @@ std::string (*Sprite_Info)(std::string,int,int,int,int,std::string) = nullptr;
 void (*GUI_Set_Next_Item_Width)(int) = nullptr;
 void (*Set_Draw_Order)(std::string, int) = nullptr;
 void (*GUI_Image)(std::string, std::string, int, int, int, int, int) = nullptr;
+void (*GUI_Tile_Palette)(std::string,std::string,int,bool,std::string,std::string) = nullptr;
 void (*GUI_Set_Selection_Value)(std::string, int) = nullptr;
 void (*GUI_Text)(std::string Name, std::string Text);
 void (*GUI_Label_Text)(std::string Name, std::string Text);
@@ -186,6 +188,7 @@ void (*Render)();
 void (*Update)();
 void (*Wait_Until_Close)(std::string Window);
 bool (*Window_Open)(std::string Window);
+int (*Window_Size)(std::string Window, std::string Field) = nullptr;
 
 Named_List<Module_Data> *Globals = nullptr;
 
@@ -212,7 +215,7 @@ void Set_Global(std::string Name, std::string Type, std::string Value)
 
 void Load_Default_Graphics_Config()
 {
-    std::ifstream File("Resources/Modules/Appeal_Module_Graphics/Default_Graphics_Config.Appeal");
+    std::ifstream File("Modules/Appeal_Module_Graphics/Default_Graphics_Config.Appeal");
     if(!File.is_open()) return;
 
     std::string Line;
@@ -405,6 +408,7 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
     Assign("Add_Full_Screen_Window", Add_Full_Screen_Window);
     Assign("Toggle_Fullscreen", Toggle_Fullscreen);
     Assign("Milliseconds", Milliseconds);
+    Assign("GUI_Voxel_Viewport", GUI_Voxel_Viewport);
     Assign("GUI_Text_Editor_Style", GUI_Text_Editor_Style);
     Assign("GUI_Text_Editor", GUI_Text_Editor);
     Assign("GUI_Image_Blend", GUI_Image_Blend);
@@ -480,6 +484,7 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
     Assign("GUI_Map_Preview", GUI_Map_Preview);
     Assign("Set_Draw_Order", Set_Draw_Order);
     Assign("GUI_Image", GUI_Image);
+    Assign("GUI_Tile_Palette", GUI_Tile_Palette);
     Assign("GUI_Set_Selection_Value", GUI_Set_Selection_Value);
     Assign("GUI_Text", GUI_Text);
     Assign("GUI_Label_Text", GUI_Label_Text);
@@ -572,6 +577,7 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
     Assign("Update", Update);
     Assign("Wait_Until_Close", Wait_Until_Close);
     Assign("Window_Open", Window_Open);
+    Assign("Window_Size", Window_Size);
 
     Set_Global("Window.Main.Open", "bool", "0");
     Load_Default_Graphics_Config();
@@ -630,6 +636,7 @@ extern "C" void Shutdown()
     Add_Full_Screen_Window = nullptr;
     Toggle_Fullscreen = nullptr;
     Milliseconds = nullptr;
+    GUI_Voxel_Viewport = nullptr;
     GUI_Text_Editor_Style = nullptr;
     GUI_Text_Editor = nullptr;
     GUI_Image_Blend = nullptr;
@@ -698,6 +705,7 @@ extern "C" void Shutdown()
     GUI_Map_Preview = nullptr;
     Set_Draw_Order = nullptr;
     GUI_Image = nullptr;
+    GUI_Tile_Palette = nullptr;
     GUI_Set_Selection_Value = nullptr;
     GUI_Text = nullptr;
     GUI_Label_Text = nullptr;
@@ -789,6 +797,7 @@ extern "C" void Shutdown()
     Update = nullptr;
     Wait_Until_Close = nullptr;
     Window_Open = nullptr;
+    Window_Size = nullptr;
 }
 
 template <class T> T Actor_Export(const char *name) {
@@ -1467,6 +1476,13 @@ extern "C" void Interpreter(Data_Source *Data)
         if(!GUI_Set_Slider_Int_Value) throw std::runtime_error("Graphics plugin does not support GUI_Set_Slider_Int_Value");
         GUI_Set_Slider_Int_Value(Name,Value);
     }
+    else if(Command == "GUI_Tile_Palette")
+    {
+        std::string Name,Entries,Left,Right;int Size;bool Sheet;
+        *Data >> Name;*Data >> Entries;*Data >> Size;*Data >> Sheet;*Data >> Left;*Data >> Right;
+        if(!GUI_Tile_Palette)throw std::runtime_error("Graphics plugin does not support GUI_Tile_Palette");
+        GUI_Tile_Palette(Name,Entries,Size,Sheet,Left,Right);
+    }
     else if(Command == "GUI_Image")
     {
         std::string Name, File; int X, Y, W, H, Size;
@@ -1689,6 +1705,13 @@ extern "C" void Interpreter(Data_Source *Data)
         Set_GUI_Control_Function(Name, Function);
         GUI_Input_Text(Name, Text, Value);
         Update_GUI_Text_Global(Name);
+    }
+    else if(Command == "GUI_Voxel_Viewport")
+    {
+        std::string Name,Cells;int Columns,Rows,Layers,Slice,Yaw,Pitch,Zoom;
+        *Data>>Name;*Data>>Cells;*Data>>Columns;*Data>>Rows;*Data>>Layers;*Data>>Slice;*Data>>Yaw;*Data>>Pitch;*Data>>Zoom;
+        if(!GUI_Voxel_Viewport)throw std::runtime_error("Graphics plugin does not support GUI_Voxel_Viewport");
+        GUI_Voxel_Viewport(Name,Cells,Columns,Rows,Layers,Slice,Yaw,Pitch,Zoom);
     }
     else if(Command == "GUI_Text_Editor_Style")
     {
@@ -2202,6 +2225,12 @@ extern "C" void Interpreter(Data_Source *Data)
         std::string Window;
         *Data >> Window;
         Wait_Until_Close(Window);
+    }
+    else if(Command == "Window_Size")
+    {
+        std::string Window, Field; *Data >> Window; *Data >> Field;
+        if(!Window_Size) throw std::runtime_error("Graphics plugin does not support Window_Size");
+        Data->Return_Value(std::to_string(Window_Size(Window, Field)));
     }
     else if(Command == "Window_Open")
     {

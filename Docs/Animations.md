@@ -2,7 +2,7 @@
 
 The module, Test plugin, and SDL2 plugin expose the same fixed-argument commands.
 The SDL2 implementation supports 2D grid sprite sheets. Create a window before
-loading a sheet. Files are relative to `Resources/Graphics/Sprites/`, including
+loading a sheet. Files are relative to `Resources/Examples/Getting_Started/Graphics/Sprites/`, including
 when `Set_Paths` changes the resources root. ZIP archives and animation JSON are
 not loaded directly; extract the original PNG once.
 

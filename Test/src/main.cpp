@@ -777,3 +777,11 @@ extern "C" bool GUI_Text_Editor_Style(std::string Name,std::string File,int Size
     std::cout << "GUI_Text_Editor_Style " << Name << " " << File << " " << Size << std::endl;
     return true;
 }
+
+extern "C" void GUI_Voxel_Viewport(std::string Name,std::string Cells,int Columns,int Rows,int Layers,int Slice,int Yaw,int Pitch,int Zoom)
+{ std::cout << "GUI_Voxel_Viewport " << Name << std::endl; }
+
+extern "C" void GUI_Tile_Palette(std::string Name,std::string Entries,int Size,bool Sheet,std::string Left,std::string Right)
+{
+    std::cout << "GUI_Tile_Palette " << Name << " " << Size << " " << Sheet << " " << Left << " " << Right << std::endl;
+}

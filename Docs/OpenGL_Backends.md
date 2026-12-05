@@ -26,7 +26,7 @@ Graphics Load_Shader Surface Modern_OpenGL/Default.shader
 Graphics Set_Shader Cube Surface
 ```
 
-Paths are relative to `Resources/Graphics/Shaders`. Shader programs apply to sprites and mesh assets. `Wire` retains its special wireframe behavior. Unassigned shaders use the built-in lit/unlit textured/color program. Rectangles, text, and ImGui select their own shader paths so an asset's custom shader cannot leak into overlays.
+Paths are relative to `Resources/Examples/Getting_Started/Graphics/Shaders`. Shader programs apply to sprites and mesh assets. `Wire` retains its special wireframe behavior. Unassigned shaders use the built-in lit/unlit textured/color program. Rectangles, text, and ImGui select their own shader paths so an asset's custom shader cannot leak into overlays.
 
 The editable default program is equivalent to the built-in default. Load it explicitly when you want to edit it. Calling Load_Shader again invalidates that file's cached programs in existing contexts and recompiles it; compilation failure reports an error. If called before any window exists, compilation is deferred until use.
 
