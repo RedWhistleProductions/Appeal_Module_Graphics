@@ -791,11 +791,120 @@ extern "C" void Shutdown()
     Window_Open = nullptr;
 }
 
+template <class T> T Actor_Export(const char *name) {
+  T fn = nullptr;
+  Module.Assign(name, fn);
+  if (!fn)
+    throw std::runtime_error(std::string("Graphics plugin does not support ") +
+                             name);
+  return fn;
+}
+static bool Actor_Command(const std::string &Command, Data_Source *Data) {
+  if (Command == "Load_Actor") {
+    std::string name, file;
+    *Data >> name;
+    *Data >> file;
+    Data->Return_Value(Actor_Export<bool (*)(std::string, std::string)>(
+                           "Load_Actor")(name, file)
+                           ? "1"
+                           : "0");
+  } else if (Command == "Play_Actor_Clip") {
+    std::string name, clip;
+    double blend;
+    *Data >> name;
+    *Data >> clip;
+    *Data >> blend;
+    Data->Return_Value(Actor_Export<bool (*)(std::string, std::string, double)>(
+                           "Play_Actor_Clip")(name, clip, blend)
+                           ? "1"
+                           : "0");
+  } else if (Command == "Step_Actor" || Command == "Seek_Actor") {
+    std::string name;
+    double seconds;
+    *Data >> name;
+    *Data >> seconds;
+    Actor_Export<void (*)(std::string, double)>(Command.c_str())(name, seconds);
+  } else if (Command == "Actor_Playback") {
+    std::string name;
+    double speed;
+    int loop, playing;
+    *Data >> name;
+    *Data >> speed;
+    *Data >> loop;
+    *Data >> playing;
+    Actor_Export<void (*)(std::string, double, bool, bool)>("Actor_Playback")(
+        name, speed, loop, playing);
+  } else if (Command == "Actor_Info") {
+    std::string name, field;
+    *Data >> name;
+    *Data >> field;
+    Data->Return_Value(Actor_Export<std::string (*)(std::string, std::string)>(
+        "Actor_Info")(name, field));
+  } else if (Command == "Set_Actor_Morph") {
+    std::string name, morph;
+    float value;
+    *Data >> name;
+    *Data >> morph;
+    *Data >> value;
+    Actor_Export<void (*)(std::string, std::string, float)>("Set_Actor_Morph")(
+        name, morph, value);
+  } else if (Command == "Set_Actor_Proportion") {
+    std::string name, node;
+    float x, y, z;
+    *Data >> name;
+    *Data >> node;
+    *Data >> x;
+    *Data >> y;
+    *Data >> z;
+    Actor_Export<void (*)(std::string, std::string, float, float, float)>(
+        "Set_Actor_Proportion")(name, node, x, y, z);
+  } else if (Command == "Actor_Material") {
+    std::string name, texture;
+    int slot;
+    float r, g, b;
+    *Data >> name;
+    *Data >> slot;
+    *Data >> texture;
+    *Data >> r;
+    *Data >> g;
+    *Data >> b;
+    Actor_Export<void (*)(std::string, int, std::string, float, float, float)>(
+        "Actor_Material")(name, slot, texture, r, g, b);
+  } else if (Command == "Attach_Actor") {
+    std::string name, child, node;
+    *Data >> name;
+    *Data >> child;
+    *Data >> node;
+    Actor_Export<void (*)(std::string, std::string, std::string)>(
+        "Attach_Actor")(name, child, node);
+  } else if (Command == "Detach_Actor") {
+    std::string name, child;
+    *Data >> name;
+    *Data >> child;
+    Actor_Export<void (*)(std::string, std::string)>("Detach_Actor")(name,
+                                                                     child);
+  } else if (Command == "GUI_Actor_Editor") {
+    std::string name;
+    *Data >> name;
+    Actor_Export<void (*)(std::string)>("GUI_Actor_Editor")(name);
+  } else if (Command == "Save_Actor_Profile" ||
+             Command == "Load_Actor_Profile") {
+    std::string name, file;
+    *Data >> name;
+    *Data >> file;
+    Actor_Export<void (*)(std::string, std::string)>(Command.c_str())(name,
+                                                                      file);
+  } else
+    return false;
+  return true;
+}
+
 extern "C" void Interpreter(Data_Source *Data)
 {
     std::string Command;
     *Data >> Command;
 
+    if(Actor_Command(Command,Data))return;
     if(Command == "Init")
     {
         std::string Name;
@@ -2110,3 +2219,9 @@ extern "C" void Interpreter(Data_Source *Data)
 extern "C" bool Graphics_Video_Upload(const char *Name,int W,int H,int Stride,const unsigned char *Pixels) {return Video_Upload && Video_Upload(Name,W,H,Stride,Pixels);}
 extern "C" bool Graphics_Video_Draw(const char *Name,int X,int Y,int W,int H) {if(!Video_Draw)return false;Video_Draw(Name,X,Y,W,H);return true;}
 extern "C" void Graphics_Video_Release(const char *Name) {if(Video_Release)Video_Release(Name);}
+
+// Optional borrowed RGBA8 capture bridge; no dependency on the Video module.
+extern "C" bool Graphics_Capture_Frame(int *width,int *height,int *stride,const unsigned char **pixels){
+    bool (*capture)(int*,int*,int*,const unsigned char**)=nullptr;
+    Module.Assign("Capture_Frame",capture);return capture&&capture(width,height,stride,pixels);
+}

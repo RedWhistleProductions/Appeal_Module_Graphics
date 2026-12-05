@@ -1,0 +1,58 @@
+// Standalone and embeddable actor customization using the modern Graphics plugin.
+Add_Dynamic_Module Graphics Appeal_SDL2_Modern_OpenGL_Graphics
+Graphics Add_Window Main "Bananas - 3D Actor Editor" 1280 800
+Graphics Set_FPS 60
+Graphics Set_GUI_Visible True
+Graphics Set_GUI_Docking False
+Graphics Load_Actor Male Actors/Male_Base.glb
+Graphics Load_Actor Female Actors/Female_Base.glb
+Graphics Set_Location Male -0.8 -1.0 0
+Graphics Set_Location Female 0.8 -1.0 0
+Graphics Set_Scale Male 1.5 1.5 1.5
+Graphics Set_Scale Female 1.5 1.5 1.5
+Graphics Play_Actor_Clip Male Idle 0
+Graphics Play_Actor_Clip Female Wave 0
+Set_Var AE_Actor Male
+Set_Var AE_Profile Actor_Male.profile
+Define_Function AE_Male
+    Set_Var AE_Actor Male
+    Set_Var AE_Profile Actor_Male.profile
+End_Function
+Define_Function AE_Female
+    Set_Var AE_Actor Female
+    Set_Var AE_Profile Actor_Female.profile
+End_Function
+Define_Function AE_Save
+    Graphics Save_Actor_Profile Var AE_Actor Var AE_Profile
+End_Function
+Define_Function AE_Load
+    Graphics Load_Actor_Profile Var AE_Actor Var AE_Profile
+End_Function
+Set_Var AE_Last (Graphics Milliseconds)
+Set_Var AE_Open 1
+Loop While Var AE_Open == 1
+{
+    Graphics Update
+    Set_Var AE_Now (Graphics Milliseconds)
+    Set_Var AE_Delta (Divide (Subtract Var AE_Now Var AE_Last) 1000)
+    Set_Var AE_Last Var AE_Now
+    Graphics Step_Actor Male Var AE_Delta
+    Graphics Step_Actor Female Var AE_Delta
+    Graphics GUI_Begin_Frame
+    Graphics GUI_Begin_Window "3D Actor Customization"
+    Graphics GUI_Button AE_Male_Button Male AE_Male
+    Graphics GUI_Same_Line
+    Graphics GUI_Button AE_Female_Button Female AE_Female
+    Graphics GUI_Text AE_Help "Choose a clip, edit morphs, bone proportions, colors and loaded textures."
+    Graphics GUI_Actor_Editor Var AE_Actor
+    Graphics GUI_Separator
+    Graphics GUI_Text AE_Profile_Label Var AE_Profile
+    Graphics GUI_Button AE_Save_Button "Save customization" AE_Save
+    Graphics GUI_Button AE_Load_Button "Load saved customization" AE_Load
+    Graphics GUI_End_Window
+    Graphics Render
+    Graphics Window_Open Main
+    Set_Var_Global AE_Open Graphics.Window.Main.Open
+}
+Graphics Close_All
+Done
