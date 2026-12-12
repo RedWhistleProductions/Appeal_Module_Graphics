@@ -2,6 +2,8 @@
 
 An Appeal module project.
 
+Native storyboard controls and script API: [Storyboard](Docs/Storyboard.md).
+
 Sprite-sheet animation commands and examples: [Animations](Docs/Animations.md).
 
 ## Development status

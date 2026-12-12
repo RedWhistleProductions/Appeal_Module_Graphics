@@ -12,6 +12,16 @@ The example shows two original, CC0, block-style starter humans with a shared 11
 
 ## Commands
 
+The optional modern-plugin `Try_Load_Texture Name File` returns 1/0 and retains
+the old named texture on failure. Existing `Load_Texture` keeps its void API and
+now uses the same transactional loader. `Actor_Info Actor Model` returns its
+mesh-relative model reference. `Actor_Materials Actor Description` returns 1/0
+and applies a whole material set atomically. Description is newline-separated
+`slot "loaded texture name" r g b` rows. Empty texture names use the color alone;
+duplicate/invalid slots, colors or unavailable textures roll back the whole set.
+Failure details are available through `Actor_Info Actor Diagnostics`. Texture
+ownership stays with the caller. Older plugins can omit these optional exports.
+
 ```text
 Graphics Load_Actor Hero Actors/Male_Base.glb
 Graphics Play_Actor_Clip Hero Idle 0

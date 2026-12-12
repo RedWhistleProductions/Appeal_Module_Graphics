@@ -16,6 +16,11 @@ std::string (*Current_Animation)(std::string Name);
 void (*Rotate)(std::string Name, float Turn, float Tilt, float Pitch);
 void (*Paste)(std::string Name, int X, int Y, int Z);
 
+void (*GUI_Storyboard)(std::string,std::string,std::string) = nullptr;
+std::string (*GUI_Storyboard_Command)(std::string,std::string,std::string) = nullptr;
+std::string (*GUI_Storyboard_Value)(std::string,std::string) = nullptr;
+bool (*GUI_Storyboard_Close)(std::string) = nullptr;
+
 Plugin Module;
 bool Module_Debug = false;
 bool Plugin_Loaded = false;
@@ -547,6 +552,10 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
     Assign("GUI_Music_Picker_Selected_Path", GUI_Music_Picker_Selected_Path);
     Assign("GUI_Music_Picker_Changed", GUI_Music_Picker_Changed);
     Assign("GUI_Music_Picker_Recursive", GUI_Music_Picker_Recursive);
+    Assign("GUI_Storyboard", GUI_Storyboard);
+    Assign("GUI_Storyboard_Command", GUI_Storyboard_Command);
+    Assign("GUI_Storyboard_Value", GUI_Storyboard_Value);
+    Assign("GUI_Storyboard_Close", GUI_Storyboard_Close);
     Assign("GUI_Playlist_Save", GUI_Playlist_Save);
     Assign("GUI_Playlist", GUI_Playlist);
     Assign("GUI_Playlist_Load", GUI_Playlist_Load);
@@ -768,6 +777,10 @@ extern "C" void Shutdown()
     GUI_Music_Picker_Selected_Path = nullptr;
     GUI_Music_Picker_Changed = nullptr;
     GUI_Music_Picker_Recursive = nullptr;
+    GUI_Storyboard = nullptr;
+    GUI_Storyboard_Command = nullptr;
+    GUI_Storyboard_Value = nullptr;
+    GUI_Storyboard_Close = nullptr;
     GUI_Playlist_Save = nullptr;
     GUI_Playlist = nullptr;
     GUI_Playlist_Load = nullptr;
@@ -879,6 +892,18 @@ static bool Actor_Command(const std::string &Command, Data_Source *Data) {
     *Data >> b;
     Actor_Export<void (*)(std::string, int, std::string, float, float, float)>(
         "Actor_Material")(name, slot, texture, r, g, b);
+  } else if (Command == "Try_Load_Texture") {
+    std::string name, file;
+    *Data >> name;
+    *Data >> file;
+    Data->Return_Value(Actor_Export<bool (*)(std::string, std::string)>(
+        "Try_Load_Texture")(name, file) ? "1" : "0");
+  } else if (Command == "Actor_Materials") {
+    std::string name, description;
+    *Data >> name;
+    *Data >> description;
+    Data->Return_Value(Actor_Export<bool (*)(std::string, std::string)>(
+        "Actor_Materials")(name, description) ? "1" : "0");
   } else if (Command == "Attach_Actor") {
     std::string name, child, node;
     *Data >> name;
@@ -1967,6 +1992,30 @@ extern "C" void Interpreter(Data_Source *Data)
         *Data >> Name; *Data >> Enabled;
         if(!GUI_Music_Picker_Recursive) throw std::runtime_error("Graphics plugin does not support recursive music libraries");
         GUI_Music_Picker_Recursive(Name, Enabled == "1" || Enabled == "True" || Enabled == "true");
+    }
+    else if(Command == "GUI_Storyboard")
+    {
+        std::string Name,Project,Engine; *Data>>Name; *Data>>Project; *Data>>Engine;
+        if(!GUI_Storyboard) throw std::runtime_error("Graphics plugin does not support native storyboards");
+        GUI_Storyboard(Name,Project,Engine);
+    }
+    else if(Command == "GUI_Storyboard_Command")
+    {
+        std::string Name,Action,Value; *Data>>Name; *Data>>Action; *Data>>Value;
+        if(!GUI_Storyboard_Command) throw std::runtime_error("Graphics plugin does not support native storyboards");
+        Data->Return_Value(GUI_Storyboard_Command(Name,Action,Value));
+    }
+    else if(Command == "GUI_Storyboard_Value")
+    {
+        std::string Name,Field; *Data>>Name; *Data>>Field;
+        if(!GUI_Storyboard_Value) throw std::runtime_error("Graphics plugin does not support native storyboards");
+        Data->Return_Value(GUI_Storyboard_Value(Name,Field));
+    }
+    else if(Command == "GUI_Storyboard_Close")
+    {
+        std::string Name; *Data>>Name;
+        if(!GUI_Storyboard_Close) throw std::runtime_error("Graphics plugin does not support native storyboards");
+        Data->Return_Value(GUI_Storyboard_Close(Name)?"1":"0");
     }
     else if(Command == "GUI_Playlist_Save")
     {
