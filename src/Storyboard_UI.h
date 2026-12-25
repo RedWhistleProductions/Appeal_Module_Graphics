@@ -12,6 +12,7 @@ struct State {
     std::string selected, linking, edge, error, status="Open a game project to begin.", initial, engine;
     std::string project_input, image_input;
     bool initialized=false;
+    float canvas_width=0,canvas_height=0;
     void Open(fs::path path){
         Require(!board||!board->dirty,"Save or reload the current board before switching projects");
         if(path.filename()=="App.json")path=path.parent_path();
@@ -28,11 +29,21 @@ struct State {
             auto &b=Current();
             if(action=="Create"){
                 selected=b.Create(value.empty()?"New scene":value);
-                auto &view=b.data["view"].array;double step=20*(b.data["nodes"].array.size()%4);
-                auto &position=b.Node(selected)["position"].array;
-                position[0]=(80+step-view[0].num())/view[2].num();position[1]=(80+step-view[1].num())/view[2].num();
-                b.Save();status="Created a real Appeal script.";return selected;
+                auto &view=b.data["view"].array;
+                const auto &position=b.Node(selected)["position"].array;
+                const double zoom=view[2].num(), x=position[0].num()*zoom, y=position[1].num()*zoom;
+                // Pan just enough to reveal an appended node; do not change zoom.
+                if(canvas_width>60){
+                    if(x+view[0].num()+190*zoom>canvas_width-30)view[0]=canvas_width-30-190*zoom-x;
+                    if(x+view[0].num()<30)view[0]=30-x;
+                }
+                if(canvas_height>60){
+                    if(y+view[1].num()+120*zoom>canvas_height-30)view[1]=canvas_height-30-120*zoom-y;
+                    if(y+view[1].num()<30)view[1]=30-y;
+                }
+                b.Save();status="Created a real Appeal script to the right.";return selected;
             }
+            if(action=="Arrange_Timeline"){b.Arrange_Timeline();status="Arranged scenes left to right; scripts and links unchanged.";return "1";}
             if(action=="Select"){b.Node(value);selected=value;edge.clear();return selected;}
             if(action=="Save"){b.Save();status="Saved graph. "+b.Diagnostics();return "1";}
             if(action=="Reload"){auto path=b.root;session.Reset();auto next=std::make_unique<Board>(path);board=std::move(next);selected.clear();edge.clear();linking.clear();status="Reloaded saved board.";return "1";}
@@ -105,7 +116,7 @@ inline void Fit(State &s,ImVec2 area){
 }
 inline void Canvas(State &s){
     auto &b=s.Current();ImGui::BeginChild("Graph",ImVec2(0,0),true,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
-    auto origin=ImGui::GetCursorScreenPos();auto area=ImGui::GetContentRegionAvail();area.x=std::max(50.f,area.x);area.y=std::max(50.f,area.y);
+    auto origin=ImGui::GetCursorScreenPos();auto area=ImGui::GetContentRegionAvail();area.x=std::max(50.f,area.x);area.y=std::max(50.f,area.y);s.canvas_width=area.x;s.canvas_height=area.y;
     ImGui::InvisibleButton("Canvas",area,ImGuiButtonFlags_MouseButtonLeft|ImGuiButtonFlags_MouseButtonRight|ImGuiButtonFlags_MouseButtonMiddle);
     bool hovered=ImGui::IsItemHovered();auto &io=ImGui::GetIO();auto &view=b.data["view"].array;
     double ox=view[0].num(),oy=view[1].num(),zoom=view[2].num();
@@ -118,13 +129,25 @@ inline void Canvas(State &s){
     float step=float(40*zoom);for(float x=std::fmod(float(ox),step);x<area.x;x+=step)draw->AddLine(ImVec2(origin.x+x,origin.y),ImVec2(origin.x+x,origin.y+area.y),IM_COL32(37,49,61,255));
     for(float y=std::fmod(float(oy),step);y<area.y;y+=step)draw->AddLine(ImVec2(origin.x,origin.y+y),ImVec2(origin.x+area.x,origin.y+y),IM_COL32(37,49,61,255));
     for(auto &e:b.data["edges"].array){
-        auto a=point(b.Node(e.at("source").str())),d=point(b.Node(e.at("target").str()));a.x+=float(190*zoom);a.y+=float(55*zoom);d.y+=float(55*zoom);
-        ImVec2 c1(a.x+float(90*zoom),a.y),c2(d.x-float(90*zoom),d.y);
-        if(e.at("source").str()==e.at("target").str()){c1.y-=float(160*zoom);c2.y-=float(160*zoom);}
+        auto a=point(b.Node(e.at("source").str())),d=point(b.Node(e.at("target").str()));
+        const bool forward=d.x>a.x+float(190*zoom);
+        ImVec2 c1,c2;
+        if(forward){
+            a.x+=float(190*zoom);a.y+=float(60*zoom);d.y+=float(60*zoom);
+            c1=ImVec2(a.x+float(90*zoom),a.y);c2=ImVec2(d.x-float(90*zoom),d.y);
+        }else{
+            // Return links loop above their cards instead of drawing across
+            // the source or destination body; the target arrow points down.
+            a.x+=float(135*zoom);d.x+=float(55*zoom);
+            float top=std::min(a.y,d.y)-float(105*zoom);
+            c1=ImVec2(a.x,top);c2=ImVec2(d.x,top);
+        }
         auto color=e.at("id").str()==s.edge?IM_COL32(255,200,80,255):IM_COL32(130,178,211,255);
         draw->AddBezierCubic(a,c1,c2,d,color,2.f);
-        draw->AddTriangleFilled(d,ImVec2(d.x-10,d.y-5),ImVec2(d.x-10,d.y+5),color);
-        auto label=e.at("label").str();if(label.empty())label=e.at("kind").str();draw->AddText(ImVec2((a.x+d.x)/2,(a.y+d.y)/2-15),color,label.c_str());
+        if(forward)draw->AddTriangleFilled(d,ImVec2(d.x-10,d.y-5),ImVec2(d.x-10,d.y+5),color);
+        else draw->AddTriangleFilled(d,ImVec2(d.x-5,d.y-10),ImVec2(d.x+5,d.y-10),color);
+        auto label=e.at("label").str();if(label.empty())label=e.at("kind").str();
+        draw->AddText(ImVec2((a.x+3*c1.x+3*c2.x+d.x)/8,(a.y+3*c1.y+3*c2.y+d.y)/8-15),color,label.c_str());
     }
     std::string hit;
     for(auto &n:b.data["nodes"].array){
@@ -177,13 +200,21 @@ inline void Render(const std::string &name){
         ImGui::TextUnformatted("Other projects: enter their folder path above.");ImGui::EndPopup();
     }
     if(!s.board){ImGui::TextWrapped("%s",s.status.c_str());ImGui::TextUnformatted("Choose a game project. Existing JSON storyboards open without conversion.");ImGui::PopID();return;}
+    const auto initialArea=ImGui::GetContentRegionAvail();
+    const ImVec2 fitArea(s.canvas_width>0?s.canvas_width:std::max(150.f,initialArea.x-350),
+                         s.canvas_height>0?s.canvas_height:std::max(130.f,initialArea.y-160));
     if(ImGui::Button("New node"))s.Act("Create","New scene");
     ImGui::SameLine();
     if(ImGui::Button("Save"))s.Act("Save","");
     ImGui::SameLine();
     if(ImGui::Button("Snapshot"))s.Act("Snapshot","");
     ImGui::SameLine();
-    if(ImGui::Button("Fit board"))Fit(s,ImVec2(ImGui::GetContentRegionAvail().x-350,ImGui::GetContentRegionAvail().y-130));
+    if(ImGui::Button("Fit board"))Fit(s,fitArea);
+    ImGui::SameLine();
+    if(ImGui::Button("Arrange timeline")){
+        if(s.Act("Arrange_Timeline","")=="1")
+            Fit(s,fitArea);
+    }
     ImGui::SameLine();
     if(ImGui::Button("Run node"))s.Act("Run","");
     ImGui::SameLine();

@@ -26,3 +26,8 @@ The control can be embedded by any Appeal host with a GUI frame loop; Game Edito
 includes it as a dockable Components panel. Hosts should call Close when their
 panel shuts down, and handle a zero result by showing the Error value so unsaved
 edits remain recoverable in the active control.
+
+New nodes extend the timeline to the right. The Arrange timeline button (or
+GUI_Storyboard_Command with Action Arrange_Timeline and an empty Value) arranges
+existing positions without changing node IDs, scripts, links or conditions. The
+button also fits the graph into the available board; save to persist the layout.

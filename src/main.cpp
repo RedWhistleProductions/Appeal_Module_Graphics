@@ -3,6 +3,7 @@
 #include "Module_Data.h"
 #include "Named_List.h"
 #include <fstream>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
 
@@ -917,6 +918,18 @@ static bool Actor_Command(const std::string &Command, Data_Source *Data) {
     *Data >> child;
     Actor_Export<void (*)(std::string, std::string)>("Detach_Actor")(name,
                                                                      child);
+  } else if (Command == "GUI_Character_Creator") {
+    std::string name,folder,trades; *Data >> name; *Data >> folder; *Data >> trades;
+    Actor_Export<void (*)(std::string,std::string,std::string)>("GUI_Character_Creator")(name,folder,trades);
+  } else if (Command == "Character_Creator_Info") {
+    std::string name,field; *Data >> name; *Data >> field;
+    Data->Return_Value(Actor_Export<std::string (*)(std::string,std::string)>("Character_Creator_Info")(name,field));
+  } else if (Command == "Character_Creator_Preview") {
+    std::string name; int direction; *Data >> name; *Data >> direction;
+    Actor_Export<void (*)(std::string,int)>("Character_Creator_Preview")(name,direction);
+  } else if (Command == "Character_Creator_Close") {
+    std::string name; int reset; *Data >> name; *Data >> reset;
+    Actor_Export<void (*)(std::string,int)>("Character_Creator_Close")(name,reset);
   } else if (Command == "GUI_Actor_Editor") {
     std::string name;
     *Data >> name;
@@ -974,6 +987,9 @@ extern "C" void Interpreter(Data_Source *Data)
         *Data >> Width;
         *Data >> Height;
         Add_Window(Name, Title, Width, Height);
+        const char *fullscreen=std::getenv("APPEAL_GAME_FULLSCREEN");
+        if(fullscreen && std::string(fullscreen)=="1" && Toggle_Fullscreen)
+            Toggle_Fullscreen(Name);
         Update_Window_Global(Name);
     }
     else if(Command == "Set_Window_Title")

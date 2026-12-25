@@ -178,6 +178,80 @@ struct Board {
         auto &view=data.at("view");Require(view.type==JSON::Array&&view.array.size()==3,"Invalid board view");for(auto &v:view.array)v.num();Require(view.array[2].num()>=.2&&view.array[2].num()<=3,"Invalid zoom");
     }
     void Save(){Validate();Atomic_Write(Path("Docs/Storyboards/storyboard.json"),data.Dump()+"\n");dirty=false;}
+    // The editor uses a 190 x 120 card. New scenes extend the timeline to
+    // the right of every existing card, independent of viewport pan/zoom.
+    static constexpr double Timeline_X_Step=280,Timeline_Y_Step=170;
+    std::array<double,2> Next_Position() const {
+        double x=80,y=80;
+        bool first=true;
+        for(auto &n:data.at("nodes").array){
+            auto &p=n.at("position").array;
+            if(first||p[0].num()+Timeline_X_Step>=x){
+                x=p[0].num()+Timeline_X_Step;y=p[1].num();first=false;
+            }
+        }
+        return {x,y};
+    }
+    // Explicit, reversible layout operation. Keep IDs, links and scripts
+    // untouched. Parallel branches share a chronological column; a merge
+    // follows its longest incoming branch. Cycles keep their return links.
+    void Arrange_Timeline(){
+        auto &nodes=data["nodes"].array;
+        const size_t count=nodes.size();
+        if(!count)return;
+        std::map<std::string,size_t> index;
+        for(size_t i=0;i<count;++i)index.emplace(nodes[i].at("id").str(),i);
+        std::vector<std::vector<size_t>> out(count),neighbors(count);
+        std::vector<size_t> incoming(count,0),rank(count,0);
+        for(auto &e:data["edges"].array){
+            size_t a=index.at(e.at("source").str()),b=index.at(e.at("target").str());
+            if(a==b)continue;
+            out[a].push_back(b);neighbors[a].push_back(b);neighbors[b].push_back(a);++incoming[b];
+        }
+        size_t setup=count;
+        if(data["setup"].type!=JSON::Null)setup=index.at(data["setup"].str());
+        std::vector<size_t> starts;
+        if(setup<count)starts.push_back(setup);
+        for(size_t i=0;i<count;++i)if(i!=setup)starts.push_back(i);
+        std::vector<bool> seen(count,false);
+        std::vector<std::vector<size_t>> columns;
+        for(auto start:starts){
+            if(seen[start])continue;
+            // Keep each weakly connected component contiguous; standalone
+            // unlinked cards therefore follow in creation order.
+            std::vector<size_t> component{start};seen[start]=true;
+            for(size_t j=0;j<component.size();++j)
+                for(auto n:neighbors[component[j]])if(!seen[n]){seen[n]=true;component.push_back(n);}
+            std::set<size_t> remaining(component.begin(),component.end()),ready;
+            for(auto n:component)if(!incoming[n])ready.insert(n);
+            const size_t base=columns.size();
+            bool first=true;
+            while(!remaining.empty()){
+                // For a cycle, choose its earliest card deterministically;
+                // all untouched forward edges still advance the timeline.
+                size_t n=first&&start==setup?setup:(ready.empty()?*remaining.begin():*ready.begin());
+                first=false;remaining.erase(n);ready.erase(n);
+                const size_t col=base+rank[n];
+                if(columns.size()<=col)columns.resize(col+1);
+                columns[col].push_back(n);
+                for(auto dest:out[n])if(remaining.count(dest)){
+                    rank[dest]=std::max(rank[dest],rank[n]+1);
+                    if(--incoming[dest]==0)ready.insert(dest);
+                }
+            }
+        }
+        size_t maxRows=0;
+        for(auto &column:columns)maxRows=std::max(maxRows,column.size());
+        for(size_t c=0;c<columns.size();++c){
+            auto &column=columns[c];std::sort(column.begin(),column.end());
+            double top=80+(maxRows-column.size())*Timeline_Y_Step/2;
+            for(size_t row=0;row<column.size();++row){
+                auto &p=nodes[column[row]]["position"].array;
+                p[0]=80+c*Timeline_X_Step;p[1]=top+row*Timeline_Y_Step;
+            }
+        }
+        dirty=true;
+    }
     std::string Create(const std::string &title){
         auto id=ID(), relative="Appeal/Story/node_"+id+".appeal";auto file=Path(relative);fs::create_directories(file.parent_path());
         // Native exclusive creation: never truncate an existing gameplay file.
@@ -195,7 +269,7 @@ struct Board {
         close(out);
 #endif
         Require(ok,"Cannot write placeholder; file preserved for recovery");
-        JSON n=JSON::Dict();n["id"]=id;n["title"]=title;n["description"]="";n["image"]="";n["script"]=relative;n["position"]=JSON::Parse("[80,80]");
+        JSON n=JSON::Dict();n["id"]=id;n["title"]=title;n["description"]="";n["image"]="";n["script"]=relative;n["position"]=JSON::Parse("[80,80]");auto next=Next_Position();n["position"].array[0]=next[0];n["position"].array[1]=next[1];
         data["nodes"].array.push_back(n);dirty=true;return id;
     }
     std::string Link(const std::string &from,const std::string &to){
