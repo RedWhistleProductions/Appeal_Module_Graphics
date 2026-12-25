@@ -25,6 +25,9 @@ bool (*GUI_Storyboard_Close)(std::string) = nullptr;
 Plugin Module;
 bool Module_Debug = false;
 bool Plugin_Loaded = false;
+#ifdef __ANDROID__
+bool Android_Bounded_GLES = true;
+#endif
 
 void (*Debug)(bool Enable);
 void (*Set_Paths)(std::string Resources);
@@ -34,6 +37,10 @@ void (*Set_Window_Title)(std::string Name, std::string Title);
 void (*Add_Full_Screen_Window)(std::string Name, int Monitor);
 bool (*Toggle_Fullscreen)(std::string Name);
 double (*Milliseconds)();
+#ifdef __ANDROID__
+void (*Set_Texture_Max_Size)(int)=nullptr;
+int (*Texture_Max_Size)()=nullptr;
+#endif
 void (*GUI_Voxel_Viewport)(std::string,std::string,int,int,int,int,int,int,int);
 bool (*GUI_Text_Editor_Style)(std::string Name,std::string File,int Size,int R,int G,int B);
 void (*GUI_Text_Editor)(std::string Name,std::string Text,std::string Value);
@@ -404,6 +411,9 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
 {
     Globals = Shared_Globals;
     Module.Load(Name);
+#ifdef __ANDROID__
+    Android_Bounded_GLES = Name.find("Appeal_Android_GLES3") != std::string::npos;
+#endif
     Plugin_Loaded = true;
 
     Assign("Debug", Debug);
@@ -414,6 +424,10 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
     Assign("Add_Full_Screen_Window", Add_Full_Screen_Window);
     Assign("Toggle_Fullscreen", Toggle_Fullscreen);
     Assign("Milliseconds", Milliseconds);
+#ifdef __ANDROID__
+    Assign("Set_Texture_Max_Size",Set_Texture_Max_Size);
+    Assign("Texture_Max_Size",Texture_Max_Size);
+#endif
     Assign("GUI_Voxel_Viewport", GUI_Voxel_Viewport);
     Assign("GUI_Text_Editor_Style", GUI_Text_Editor_Style);
     Assign("GUI_Text_Editor", GUI_Text_Editor);
@@ -960,9 +974,20 @@ extern "C" void Interpreter(Data_Source *Data)
         "Render","Update","Wait_Until_Close","Window_Size","Window_Open"};
     bool allowed=false;
     for(const auto &entry:supported)if(Command==entry){allowed=true;break;}
-    if(!allowed)throw std::runtime_error("Android GLES preview does not support Graphics "+Command);
+    if(Android_Bounded_GLES&&!allowed)throw std::runtime_error("Android GLES preview does not support Graphics "+Command);
 #endif
 
+#ifdef __ANDROID__
+    if(Command=="Set_Texture_Max_Size"){
+        int pixels;*Data>>pixels;
+        if(!Set_Texture_Max_Size)throw std::runtime_error("Graphics plugin does not support Set_Texture_Max_Size");
+        Set_Texture_Max_Size(pixels);return;
+    }
+    if(Command=="Texture_Max_Size"){
+        if(!Texture_Max_Size)throw std::runtime_error("Graphics plugin does not support Texture_Max_Size");
+        Data->Return_Value(std::to_string(Texture_Max_Size()));return;
+    }
+#endif
     if(Actor_Command(Command,Data))return;
     if(Command == "Init")
     {

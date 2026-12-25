@@ -36,7 +36,7 @@ inline bool Valid_ID(const std::string &s) { return s.size()==32 && s.find_first
 inline fs::path Contained(const fs::path &root, const std::string &relative) {
     fs::path p(relative);
     Require(!relative.empty() && relative.find_first_of("\\:\r\n") == std::string::npos && !p.is_absolute() && !p.has_root_name(), "Expected a project-relative path");
-    for(auto &part:p) Require(part!="..", "Path escapes project");
+    for(const auto &part:p) Require(part!="..", "Path escapes project");
     auto base=fs::weakly_canonical(root), result=fs::weakly_canonical(base/p);
     auto a=base.begin(), b=result.begin();
     for(; a!=base.end(); ++a,++b) Require(b!=result.end() && *a==*b,"Path escapes project (symlink)");
