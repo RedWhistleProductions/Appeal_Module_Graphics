@@ -40,6 +40,8 @@ double (*Milliseconds)();
 #ifdef __ANDROID__
 void (*Set_Texture_Max_Size)(int)=nullptr;
 int (*Texture_Max_Size)()=nullptr;
+void (*Set_Render_Scale)(int)=nullptr;
+int (*Render_Scale)()=nullptr;
 #endif
 void (*GUI_Voxel_Viewport)(std::string,std::string,int,int,int,int,int,int,int);
 bool (*GUI_Text_Editor_Style)(std::string Name,std::string File,int Size,int R,int G,int B);
@@ -427,6 +429,8 @@ extern "C" void Init_Globals(std::string Name, Named_List<Module_Data> *Shared_G
 #ifdef __ANDROID__
     Assign("Set_Texture_Max_Size",Set_Texture_Max_Size);
     Assign("Texture_Max_Size",Texture_Max_Size);
+    Assign("Set_Render_Scale",Set_Render_Scale);
+    Assign("Render_Scale",Render_Scale);
 #endif
     Assign("GUI_Voxel_Viewport", GUI_Voxel_Viewport);
     Assign("GUI_Text_Editor_Style", GUI_Text_Editor_Style);
@@ -978,6 +982,15 @@ extern "C" void Interpreter(Data_Source *Data)
 #endif
 
 #ifdef __ANDROID__
+    if(Command=="Set_Render_Scale"){
+        int percent;*Data>>percent;
+        if(!Set_Render_Scale)throw std::runtime_error("Graphics plugin does not support Set_Render_Scale");
+        Set_Render_Scale(percent);return;
+    }
+    if(Command=="Render_Scale"){
+        if(!Render_Scale)throw std::runtime_error("Graphics plugin does not support Render_Scale");
+        Data->Return_Value(std::to_string(Render_Scale()));return;
+    }
     if(Command=="Set_Texture_Max_Size"){
         int pixels;*Data>>pixels;
         if(!Set_Texture_Max_Size)throw std::runtime_error("Graphics plugin does not support Set_Texture_Max_Size");
