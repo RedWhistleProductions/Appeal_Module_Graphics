@@ -951,6 +951,18 @@ extern "C" void Interpreter(Data_Source *Data)
     std::string Command;
     *Data >> Command;
 
+#ifdef __ANDROID__
+    // The first Android GLES backend intentionally implements only this subset.
+    // Reject the other desktop graphics commands before invoking null function pointers.
+    const std::string supported[]={"Debug","Set_Paths","Add_Window","Set_Window_Title",
+        "Add_Full_Screen_Window","Milliseconds","Toggle_Fullscreen","Delete_Window",
+        "Close_All","Show","Hide","Set_Focus","Set_FPS","Set_View_Port","Draw_Rect",
+        "Render","Update","Wait_Until_Close","Window_Size","Window_Open"};
+    bool allowed=false;
+    for(const auto &entry:supported)if(Command==entry){allowed=true;break;}
+    if(!allowed)throw std::runtime_error("Android GLES preview does not support Graphics "+Command);
+#endif
+
     if(Actor_Command(Command,Data))return;
     if(Command == "Init")
     {

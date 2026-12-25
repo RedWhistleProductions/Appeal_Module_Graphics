@@ -37,7 +37,9 @@
         void *Value = dlsym(handle, Key.c_str());
         if ((error = dlerror()) != NULL)
         {
+#ifndef __ANDROID__
             std::cout << "Error: " << Key << " not found" << std::endl;
+#endif
         }
         else
         {
