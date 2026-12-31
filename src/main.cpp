@@ -923,6 +923,9 @@ static bool Actor_Command(const std::string &Command, Data_Source *Data) {
     *Data >> description;
     Data->Return_Value(Actor_Export<bool (*)(std::string, std::string)>(
         "Actor_Materials")(name, description) ? "1" : "0");
+  } else if (Command == "Actor_Set_Wardrobe") {
+    std::string name;int group;*Data>>name;*Data>>group;
+    Data->Return_Value(Actor_Export<bool (*)(std::string,int)>("Actor_Set_Wardrobe")(name,group)?"1":"0");
   } else if (Command == "Attach_Actor") {
     std::string name, child, node;
     *Data >> name;
@@ -930,6 +933,10 @@ static bool Actor_Command(const std::string &Command, Data_Source *Data) {
     *Data >> node;
     Actor_Export<void (*)(std::string, std::string, std::string)>(
         "Attach_Actor")(name, child, node);
+  } else if (Command == "Attach_Actor_At_Socket") {
+    std::string parent,child,bone,anchor;float x,y,z,qx,qy,qz,qw;
+    *Data>>parent;*Data>>child;*Data>>bone;*Data>>anchor;*Data>>x;*Data>>y;*Data>>z;*Data>>qx;*Data>>qy;*Data>>qz;*Data>>qw;
+    Data->Return_Value(Actor_Export<bool (*)(std::string,std::string,std::string,std::string,float,float,float,float,float,float,float)>("Attach_Actor_At_Socket")(parent,child,bone,anchor,x,y,z,qx,qy,qz,qw)?"1":"0");
   } else if (Command == "Detach_Actor") {
     std::string name, child;
     *Data >> name;
